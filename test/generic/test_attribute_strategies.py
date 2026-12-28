@@ -148,6 +148,13 @@ class TestAttributeStrategies(unittest.TestCase):
         process(["c", None, "d"])
         self.assertEqual(finalize(self.test_nc), "1, 2, a, b, c, 4, d")
 
+    def test_strat_unique_list_masked_array(self):
+        process, finalize = StratUniqueList.setup_handler(**self.handler_kwargs)
+        process(np.ma.masked)
+        self.assertEqual(finalize(self.test_nc), "")
+        process(np.ma.array([1, 2, 3], mask=[False, True, False]))
+        self.assertEqual(finalize(self.test_nc), "1, 3")
+
     def test_int_and_float_sum_skip_none(self):
         int_process, int_finalize = StratIntSum.setup_handler(**self.handler_kwargs)
         for attr in [None, 2, None, 3]:

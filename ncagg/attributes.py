@@ -122,7 +122,7 @@ class StratUniqueList(Strat):
         self.attr = []
 
     def process(self, attr, nc_obj=None):
-        if attr is None:
+        if attr is None or attr is np.ma.masked:
             return
         if isinstance(attr, np.ndarray):
             for item in attr.flat:
@@ -195,13 +195,14 @@ class StratAssertConst(Strat):
     def process(self, attr, nc_obj=None):
         if self.attr is None:
             self.attr = attr
-        elif isinstance(self.attr, np.ndarray) or isinstance(attr, np.ndarray):
-            if not np.array_equal(self.attr, attr):
-                raise AssertionError(
-                    "Non constant attribute %s --> %s" % (self.attr, attr)
-                )
-        elif self.attr != attr:
-            raise AssertionError("Non constant attribute %s --> %s" % (self.attr, attr))
+            return
+        is_equal = (
+            np.array_equal(self.attr, attr)
+            if isinstance(self.attr, np.ndarray) or isinstance(attr, np.ndarray)
+            else self.attr == attr
+        )
+        if not is_equal:
+            raise AssertionError(f"Non constant attribute {self.attr} --> {attr}")
 
 
 class StratDateCreated(Strat):
