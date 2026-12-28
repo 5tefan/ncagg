@@ -5,6 +5,7 @@ import traceback
 from datetime import datetime
 
 import netCDF4 as nc
+import numpy as np
 from importlib.metadata import version
 
 logger = logging.getLogger(__name__)
@@ -121,6 +122,20 @@ class StratUniqueList(Strat):
         self.attr = []
 
     def process(self, attr, nc_obj=None):
+        if attr is None or attr is np.ma.masked:
+            return
+        if isinstance(attr, np.ndarray):
+            for item in attr.flat:
+                self.process(item, nc_obj)
+            return
+        if isinstance(attr, (list, tuple)):
+            for item in attr:
+                self.process(item, nc_obj)
+            return
+        if isinstance(attr, (bytes, bytearray)):
+            attr = attr.decode("utf-8", errors="replace")
+        elif not isinstance(attr, str):
+            attr = str(attr)
         for each in re.split(", *", attr):
             if each not in self.attr:
                 self.attr.append(each)
@@ -151,6 +166,8 @@ class StratIntSum(Strat):
         self.attr = 0
 
     def process(self, attr, nc_obj=None):
+        if attr is None:
+            return
         self.attr += int(attr)
 
 
@@ -164,6 +181,8 @@ class StratFloatSum(Strat):
         self.attr = 0.0
 
     def process(self, attr, nc_obj=None):
+        if attr is None:
+            return
         self.attr += float(attr)
 
 
@@ -176,8 +195,14 @@ class StratAssertConst(Strat):
     def process(self, attr, nc_obj=None):
         if self.attr is None:
             self.attr = attr
-        elif self.attr != attr:
-            raise AssertionError("Non constant attribute %s --> %s" % (self.attr, attr))
+            return
+        is_equal = (
+            np.array_equal(self.attr, attr)
+            if isinstance(self.attr, np.ndarray) or isinstance(attr, np.ndarray)
+            else self.attr == attr
+        )
+        if not is_equal:
+            raise AssertionError(f"Non constant attribute {self.attr} --> {attr}")
 
 
 class StratDateCreated(Strat):
